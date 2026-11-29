@@ -34,9 +34,11 @@ OneDrive sync is disabled by policy; see [docs/windows-tuning.md](docs/windows-t
 
 Known gaps:
 
-- **Drivers are complete.** Intel HD 4600 and NVIDIA GT 730M (24.21.13.9836) are both
-  running; the Intel chipset SMBus device is serviced by the Synaptics SMBus driver. No
-  device reports an error after the 2026-11-29 restart.
+- **Drivers:** the Intel HD 4600 is the active display driver. The NVIDIA GT 730M is
+  **disabled** because driver 398.36 (`24.21.13.9836`) caused the 2026-11-29 `0x1E` boot
+  loop, and Windows Update driver installs are blocked by
+  `scripts/Set-DriverUpdatePolicy.ps1`. See
+  [docs/incidents/2026-11-29-nvidia-boot-loop.md](docs/incidents/2026-11-29-nvidia-boot-loop.md).
 - **Touchpad is tuned.** Synaptics Pointing Device 19.0.17.115 and its control panel
   work after the restart. `scripts/Set-Touchpad.ps1` reproduces the MacBook-like
   tap/scroll/palm settings; see [docs/windows-tuning.md](docs/windows-tuning.md).
@@ -61,6 +63,8 @@ Known gaps:
 | `scripts/Install-ShellConfig.ps1` | Installs Git Bash startup files, sets Clink history, and checks fzf/zoxide. |
 | `scripts/Remove-Bloatware.ps1` | Removes the listed consumer Appx packages (current user and provisioned). |
 | `scripts/Disable-OneDrive.ps1` | Stops OneDrive, removes startup, and disables sync by policy; optional uninstall. |
+| `scripts/Set-DriverUpdatePolicy.ps1` | Blocks Windows Update driver installs; `-Revert` restores them. |
+| `scripts/Remove-LogiLDAStartup.ps1` | Exports the Run key, then removes the stale `LogiLDA.dll` sign-in value. |
 | `scripts/Set-Touchpad.ps1` | Applies the tuned Synaptics touchpad values under HKCU (tap, scroll, palm, gestures). |
 | `scripts/Install-GitConfig.ps1` | Installs `config/git/gitconfig` as `~/.gitconfig` (with backup). |
 | `scripts/Install-Packages.ps1` | `winget import` of the manifests in `packages/`. |
@@ -69,6 +73,7 @@ Known gaps:
 | `config/` | Source of truth for profile, terminal, git, and Git Bash settings. |
 | `docs/drivers.md` | Device status and the driver plan. |
 | `docs/windows-tuning.md` | Shell, OneDrive, bloatware, Sublime, and touchpad notes. |
+| `docs/incidents/2026-11-29-nvidia-boot-loop.md` | The `0x1E` incident: evidence, root cause, do-nots, verified state. |
 
 ## Quick start
 
@@ -110,6 +115,9 @@ To refresh a single area:
 - The core winget manifest: 7-Zip, PowerShell 7, VS Code, Python 3.12, ripgrep, and
   Everything.
 - Consumer Appx packages from the blocklist, and OneDrive startup/sync disabled.
+- Windows Update driver installs blocked (`SearchOrderConfig=0`,
+  `ExcludeWUDriversInQualityUpdate=1`) and the stale LogiLDA `Run` value removed after a
+  `reg export` backup; skip with `-SkipDriverPolicy` or `-SkipLogiLdaStartup`.
 - Synaptics touchpad settings when the driver is present (skip with `-SkipTouchpad`).
 - `reports/machine-report.md` unless `-SkipReport` is used.
 
@@ -119,19 +127,26 @@ git-ignored.
 
 ## Manual steps
 
-1. Drivers are installed; the 2026-11-29 restart completed the NVIDIA and Synaptics
-   setup. Confirm with `Get-PnpDevice -Status Error` (expected: no output).
-2. After a driver or Windows build change, re-run `.\scripts\Set-Touchpad.ps1` and sign
+1. **Display:** the Intel HD 4600 is the active GPU; the NVIDIA GT 730M is disabled after
+   the 398.36 `0x1E` boot loop. Confirm with `Get-PnpDevice -Class Display` (expected:
+   NVIDIA `Disabled`) and `Get-PnpDevice -Status Error` (expected: no output). Do not
+   re-enable the NVIDIA device without a replacement driver ready.
+2. **Sign-in popup:** if the `LogiLDA.dll` dialog still appears, run
+   `.\scripts\Remove-LogiLDAStartup.ps1` (bootstrap does it by default and exports the
+   Run key to `backups/` first). Never delete the `Logi Download Assistant` value.
+3. After a driver or Windows build change, re-run `.\scripts\Set-Touchpad.ps1` and sign
    out/back in. Do not accept the Synaptics panel's offer to uninstall the driver.
-3. Run **Lenovo System Update** (already installed) periodically for firmware and
-   Lenovo-specific packages. The chipset SMBus device is already serviced.
-4. Run **Windows Update** until no updates remain, but **skip System Firmware 2.55**:
+4. Run **Lenovo System Update** (already installed) periodically for firmware and
+   Lenovo-specific packages. Windows Update no longer offers drivers; quality and
+   security updates still install.
+5. Run **Windows Update** until no updates remain, but **skip System Firmware 2.55**:
    the installed BIOS is 2.56, so that offer is a downgrade.
-5. If the NVIDIA GPU develops an error later, install the final Kepler mobile driver
-   (425.31) from NVIDIA; see [docs/drivers.md](docs/drivers.md).
-6. Set battery charge thresholds in **Lenovo Vantage** if desired (for example stop at
+6. If the NVIDIA GPU is needed later, install the final Kepler mobile driver (425.31)
+   manually and test 2-3 reboots; never reinstall 398.36. See
+   [docs/drivers.md](docs/drivers.md).
+7. Set battery charge thresholds in **Lenovo Vantage** if desired (for example stop at
    80%); this needs the Lenovo Power Management driver first.
-7. In BIOS: confirm UEFI boot, enable virtualization (VT-x/VT-d) for WSL or VMs, and set
+8. In BIOS: confirm UEFI boot, enable virtualization (VT-x/VT-d) for WSL or VMs, and set
    a supervisor password only if you want one.
 
 ## Conventions
@@ -143,8 +158,10 @@ git-ignored.
 
 ## Roadmap
 
-- [x] Finish the driver work: NVIDIA and Synaptics are live, and the touchpad is tuned
-  for a MacBook-like feel by `scripts/Set-Touchpad.ps1`.
+- [x] Finish the driver work: Synaptics is live and the touchpad is tuned by
+  `scripts/Set-Touchpad.ps1`; the NVIDIA 398.36 crasher is disabled.
+- [x] Block Windows Update driver installs and record the 2026-11-29 NVIDIA boot loop in
+  [docs/incidents/2026-11-29-nvidia-boot-loop.md](docs/incidents/2026-11-29-nvidia-boot-loop.md).
 - [x] Install PowerShell 7 and make it the Windows Terminal default profile.
 - [x] Install the core packages from `packages/winget-core.json`.
 - [x] Add the shell layer (fzf, zoxide, Clink, PSFzf) for PowerShell, Git Bash, and CMD.

@@ -43,6 +43,8 @@ Operating notes for AI agents working in this repository and on this machine.
 .\scripts\Install-ShellConfig.ps1        # Git Bash, Clink, fzf/zoxide checks
 .\scripts\Remove-Bloatware.ps1 -WhatIf   # preview Appx removals
 .\scripts\Disable-OneDrive.ps1 -WhatIf   # preview OneDrive disable
+.\scripts\Set-DriverUpdatePolicy.ps1 -WhatIf  # preview the Windows Update driver block
+.\scripts\Remove-LogiLDAStartup.ps1 -WhatIf   # preview the stale rundll cleanup
 .\scripts\Set-Touchpad.ps1 -WhatIf       # preview Synaptics settings
 ```
 
@@ -74,9 +76,19 @@ Operating notes for AI agents working in this repository and on this machine.
   Python 3.12 install lacked `Lib`/`Scripts` and `sys.prefix` pointed at the repo.
   Verify `python -c "import json"` and repair with the cached installer
   (`python-3.12.10-amd64.exe /repair /passive /norestart`) if it breaks.
-- Intel HD 4600 and NVIDIA GT 730M (24.21.13.9836) are both active after the
-  2026-11-29 reboot. The 398.36 registry entry is leftover metadata with no
-  `nvlddmkm.sys`; do not try to "repair" it.
+- NVIDIA 398.36 (`24.21.13.9836`, `nvlddmkm.sys` built 2018-06-24) caused the
+  2026-11-29 `0x1E` boot loop. The GT 730M is disabled (`ConfigFlags=1`) and the
+  `oem11.inf` package is kept; do not re-enable the device or reinstall 398.36. 425.31 is
+  the only candidate replacement. See `docs/incidents/2026-11-29-nvidia-boot-loop.md`.
+- Windows Update driver installs are blocked by policy (`SearchOrderConfig=0`,
+  `ExcludeWUDriversInQualityUpdate=1`; `scripts/Set-DriverUpdatePolicy.ps1`). Quality and
+  security updates still install; do not "restore" those two values in a repair pass.
+- A driver with no files on disk is not a dead driver: Windows Update reinstalled 398.36
+  at 08:06 after it had been removed at 04:26. Never conclude "leftover metadata, safe"
+  without a controlled test install.
+- The stale `Logitech Download Assistant` Run value (rundll32 + missing `LogiLDA.dll`)
+  still causes a cosmetic sign-in dialog. `scripts/Remove-LogiLDAStartup.ps1` removes it
+  after exporting the Run key; never delete the legitimate `Logi Download Assistant`.
 - The Synaptics touchpad control panel works after the reboot even though
   `ACPI\LEN0036` still reports the `i8042prt` service and the class `UpperFilters` looks
   blank. Never accept its uninstall prompt. Its `AutomationId` numbers change between
