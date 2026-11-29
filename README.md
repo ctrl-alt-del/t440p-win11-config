@@ -30,7 +30,8 @@ The interactive shell is set up for PowerShell 5.1/7, Git Bash, and CMD:
 fzf 0.75.0, zoxide 0.10.0, Clink 1.9.37, PSFzf 2.7.12, with `Ctrl+r` fuzzy history,
 `Ctrl+t` file completion, and `z` directory jumping. Sublime Text 4 and Sublime Merge
 2136 are installed (`subl`, `smerge`). Debloating removed 44 consumer packages, and
-OneDrive sync is disabled by policy; see [docs/windows-tuning.md](docs/windows-tuning.md).
+OneDrive sync is disabled by policy, and the stale Logitech `LogiLDA.dll` sign-in popup
+was removed; see [docs/windows-tuning.md](docs/windows-tuning.md).
 
 Known gaps:
 
@@ -72,7 +73,7 @@ Known gaps:
 | `scripts/Get-MachineReport.ps1` | Writes `reports/machine-report.md` with hardware, devices, tools. |
 | `config/` | Source of truth for profile, terminal, git, and Git Bash settings. |
 | `docs/drivers.md` | Device status and the driver plan. |
-| `docs/windows-tuning.md` | Shell, OneDrive, bloatware, Sublime, and touchpad notes. |
+| `docs/windows-tuning.md` | Shell, OneDrive, bloatware, Sublime, startup cleanup, and touchpad notes. |
 | `docs/incidents/2026-11-29-nvidia-boot-loop.md` | The `0x1E` incident: evidence, root cause, do-nots, verified state. |
 
 ## Quick start
@@ -131,9 +132,10 @@ git-ignored.
    the 398.36 `0x1E` boot loop. Confirm with `Get-PnpDevice -Class Display` (expected:
    NVIDIA `Disabled`) and `Get-PnpDevice -Status Error` (expected: no output). Do not
    re-enable the NVIDIA device without a replacement driver ready.
-2. **Sign-in popup:** if the `LogiLDA.dll` dialog still appears, run
-   `.\scripts\Remove-LogiLDAStartup.ps1` (bootstrap does it by default and exports the
-   Run key to `backups/` first). Never delete the `Logi Download Assistant` value.
+2. **Sign-in popup:** the stale `LogiLDA.dll` startup value was removed on 2026-11-30 by
+   `.\scripts\Remove-LogiLDAStartup.ps1` (it exports the Run key to `backups/` first). If a
+   Logitech installer ever recreates the popup, re-run the script; never delete the
+   `Logi Download Assistant` value.
 3. After a driver or Windows build change, re-run `.\scripts\Set-Touchpad.ps1` and sign
    out/back in. Do not accept the Synaptics panel's offer to uninstall the driver.
 4. Run **Lenovo System Update** (already installed) periodically for firmware and

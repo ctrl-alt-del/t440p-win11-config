@@ -7,9 +7,11 @@ Operating notes for AI agents working in this repository and on this machine.
 - Host: Lenovo ThinkPad T440p (`20AN006NUS`), i5-4300M, 16 GB RAM, 512 GB SSD,
   Intel HD 4600 + NVIDIA GT 730M, 1920x1080, TPM 1.2 (not 2.0).
 - OS: Windows 11 Pro 26H2 build 26300.10075, UEFI/GPT, unsupported hardware.
-- Shell: Windows PowerShell 5.1 for scripts (DSH runs elevated). PowerShell 7.7 is
-  installed as an MSIX app and is the Windows Terminal default. fzf, zoxide, Clink, and
-  PSFzf are installed for PowerShell, Git Bash, and CMD.
+- Shell: Windows PowerShell 5.1 for scripts. DSH is usually elevated, but verify with
+  `Test-Admin` before an HKLM write: a medium-integrity session must be re-launched
+  elevated through UAC. PowerShell 7.7 is installed as an MSIX app and is the Windows
+  Terminal default. fzf, zoxide, Clink, and PSFzf are installed for PowerShell, Git Bash,
+  and CMD.
 - This repo is the source of truth; installed files are copies. Shell/desktop tuning
   details live in `docs/windows-tuning.md`.
 
@@ -86,9 +88,12 @@ Operating notes for AI agents working in this repository and on this machine.
 - A driver with no files on disk is not a dead driver: Windows Update reinstalled 398.36
   at 08:06 after it had been removed at 04:26. Never conclude "leftover metadata, safe"
   without a controlled test install.
-- The stale `Logitech Download Assistant` Run value (rundll32 + missing `LogiLDA.dll`)
-  still causes a cosmetic sign-in dialog. `scripts/Remove-LogiLDAStartup.ps1` removes it
-  after exporting the Run key; never delete the legitimate `Logi Download Assistant`.
+- The stale `Logitech Download Assistant` Run value (rundll32 + missing `LogiLDA.dll`) was
+  removed on 2026-11-30 by `scripts/Remove-LogiLDAStartup.ps1`, which exports the Run key
+  first. If a Logitech installer recreates it, re-run that script; never delete the
+  legitimate `Logi Download Assistant` value.
+- `reg.exe` rejects PowerShell drive paths: `reg export HKLM:\...` returns
+  `ERROR: Invalid key name`. Convert to `HKLM\...` first (the LogiLDA script does).
 - The Synaptics touchpad control panel works after the reboot even though
   `ACPI\LEN0036` still reports the `i8042prt` service and the class `UpperFilters` looks
   blank. Never accept its uninstall prompt. Its `AutomationId` numbers change between

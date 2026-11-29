@@ -113,6 +113,29 @@ list. Do not treat their presence as a failure.
 Removed apps can be reinstalled from the Store or with `winget install <id>`. The
 `OfficeHub` package only advertised Office; it is not Microsoft Office itself.
 
+## Logitech LogiLDA sign-in dialog
+
+An earlier Logitech uninstall left this machine-wide startup value behind:
+
+```text
+HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run
+    Logitech Download Assistant = rundll32.exe C:\Windows\System32\LogiLDA.dll,LogiFetch
+```
+
+`LogiLDA.dll` no longer exists on disk, so Explorer showed a modal rundll32 error at every
+sign-in ("The module ... could not be found"). The entry was cosmetic and never blocked
+the boot. On 2026-11-30 `scripts/Remove-LogiLDAStartup.ps1` exported the `Run` key to
+`backups/<timestamp>/` and deleted only that value; the result was verified as: stale
+value gone, legitimate value kept. No reboot is needed for the registry change itself.
+
+- The separate `Logi Download Assistant` value is legitimate: it starts
+  `C:\Program Files\LogiDownloadAssistant\bin\logi_download_assistant.exe`. Never delete
+  it; a Logitech installer may recreate its sibling.
+- The orphaned `App Paths\LogiLDA.dll` keys under `HKLM` and `WOW6432Node` are harmless and
+  were left in place; `-RemoveAppPaths` deletes them too.
+- If a Logitech installer recreates the stale value, re-run the script. `bootstrap.ps1`
+  runs it by default and the step is idempotent.
+
 ## Touchpad
 
 Windows Update installed the Synaptics Pointing Device 19.0.17.115 (`oem16.inf`) plus
@@ -205,3 +228,14 @@ check boxes, combo boxes, and `msctls_trackbar32` sliders, but:
   to PATH instead of appending it.
 - PowerShell 7 from winget is an MSIX app, not `C:\Program Files\PowerShell\7`.
 - Do not install the Windows Update "System Firmware 2.55" package; BIOS 2.56 is newer.
+- `reg.exe` does not understand PowerShell drive paths. `reg export HKLM:\...` returns
+  `ERROR: Invalid key name` (exit 1), so a backup step written that way aborts before it
+  changes anything. Convert to `HKLM\...` first; `scripts/Remove-LogiLDAStartup.ps1`'s
+  `ConvertTo-RegExePath` does exactly that.
+- A sign-in dialog saying a DLL is missing is often a stale `Run` value, not a missing
+  program: export the key, then delete only the value whose data names the missing file.
+  Similarly named values (here `Logitech Download Assistant` vs `Logi Download Assistant`)
+  can coexist, so match on both the name and the rundll32 target.
+- The DSH shell is not always elevated (`whoami /groups` shows the Administrators group as
+  "Group used for deny only" at medium integrity). Check `Test-Admin` before an HKLM
+  write; a medium-integrity session must be re-launched elevated through UAC.

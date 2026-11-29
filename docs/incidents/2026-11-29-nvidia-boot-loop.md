@@ -10,7 +10,7 @@ file keeps the lesson in the repository.
 
 | Problem | Cause | Impact | Fix |
 | --- | --- | --- | --- |
-| `LogiLDA.dll not found` rundll dialog | Stale `HKLM\...\Run` value `Logitech Download Assistant` -> `rundll32.exe LogiLDA.dll,LogiFetch`; the DLL is gone | Cosmetic, appears at sign-in, never blocks boot | Delete only that value (`scripts/Remove-LogiLDAStartup.ps1`) |
+| `LogiLDA.dll not found` rundll dialog | Stale `HKLM\...\Run` value `Logitech Download Assistant` -> `rundll32.exe LogiLDA.dll,LogiFetch`; the DLL is gone | Cosmetic, appears at sign-in, never blocks boot | Fixed 2026-11-30: only that value deleted (`scripts/Remove-LogiLDAStartup.ps1`) |
 | `0x1E` boot loop | NVIDIA display driver 398.36 | BSOD, Startup Repair cannot fix it | Disable the NVIDIA device (done); block Windows Update drivers |
 
 ## Lesson learned (read this first)
@@ -28,7 +28,7 @@ package was "leftover metadata". Windows Update then installed the same
 - the 01:23 dump proves the NVIDIA bug predates every DSH session on this machine; the
   setup session only reintroduced the driver after it had been removed.
 
-## Timeline (2026-11-29, local +08)
+## Timeline (local +08)
 
 | Time | Event | Evidence |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ package was "leftover metadata". Windows Update then installed the same
 | 22:05 | WinRE: `chkdsk` clean, `DISM /RevertPendingActions` succeeded, `SrtTrail` cloud step `0x32` = `ERROR_NOT_SUPPORTED` | `SrtTrail.txt` |
 | 22:04 | Dump `112926-6171-01.dmp` after the WinRE reboot | same signature |
 | 22:53 | NVIDIA device disabled - normal boot restored | user report |
+| 11-30 00:50 | Stale `Logitech Download Assistant` Run value removed after `reg export`; the legitimate value was kept | one-off elevated run, verified |
 
 ## Minidump evidence
 
@@ -92,7 +93,8 @@ Provenance of the underlying archive (hashes pin the bytes without committing th
 
 ## State verified on 2026-11-30
 
-Checked from the DSH sandbox, so only registry reads were possible:
+Checked from the DSH session on 2026-11-30, partly read-only and partly through a
+one-off elevated run:
 
 - `PCI\VEN_10DE&DEV_1290&SUBSYS_221D17AA&REV_A1` -> `ConfigFlags=1` (device disabled),
   service `nvlddmkm`, package `oem11.inf` retained, class driver version `24.21.13.9836`.
@@ -100,18 +102,17 @@ Checked from the DSH sandbox, so only registry reads were possible:
 - `DriverSearching\SearchOrderConfig = 0` and
   `Policies\Microsoft\Windows\WindowsUpdate\ExcludeWUDriversInQualityUpdate = 1` are
   both set, so Windows Update driver installs are blocked.
-- The stale `Logitech Download Assistant` Run value is **still present**, so the rundll
-  popup will return at the next sign-in until it is removed. The legitimate
-  `Logi Download Assistant` value is present and must stay.
+- The stale `Logitech Download Assistant` Run value was **removed on 2026-11-30** after
+  exporting the Run key to `backups/`; only that value was deleted. The legitimate
+  `Logi Download Assistant` value is still present and must stay. The sign-in dialog is
+  gone. The orphaned `App Paths\LogiLDA.dll` keys were left in place.
 - The last `0x1E` in the System log is the 2026-11-29 08:58 event (ID 1001); no new
   bugcheck is recorded after the 22:53 fix.
-- `pnputil`, `reg.exe`, and CIM/WMI queries are blocked in the DSH sandbox, so
-  `Get-PnpDevice` and `pnputil /enum-drivers` still need a normal elevated shell.
+- `pnputil` still needs an elevated shell; `reg.exe` and CIM queries work in this DSH
+  session, and HKLM writes need the elevated run described above (`Test-Admin`).
 
 ## Open items
 
-- Remove the stale LogiLDA value: `.\scripts\Remove-LogiLDAStartup.ps1` (also part of
-  `bootstrap.ps1`).
 - Reboot normally 2-3 times and confirm no new `0x1E`:
   `Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001} -MaxEvents 10`.
 - Back up data, then run `sfc /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`,
