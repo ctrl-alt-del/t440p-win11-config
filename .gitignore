@@ -1,0 +1,16 @@
+# Runtime output
+logs/
+reports/
+backups/
+
+# Secrets
+*.secret
+.env
+secrets/
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.tmp
+*.log
