@@ -32,7 +32,9 @@ $candidates = @(
     @{ Label = 'VS Code'; Path = Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code\bin' },
     @{ Label = 'dotnet global tools'; Path = Join-Path $env:USERPROFILE '.dotnet\tools' },
     @{ Label = 'npm global tools'; Path = Join-Path $env:USERPROFILE 'AppData\Roaming\npm' },
-    @{ Label = '7-Zip'; Path = Join-Path $env:ProgramFiles '7-Zip' }
+    @{ Label = '7-Zip'; Path = Join-Path $env:ProgramFiles '7-Zip' },
+    @{ Label = 'Sublime Merge'; Path = Join-Path $env:ProgramFiles 'Sublime Merge' },
+    @{ Label = 'Everything'; Path = Join-Path $env:ProgramFiles 'Everything' }
 )
 foreach ($dir in $pythonDirs) {
     $candidates += @{ Label = 'Python'; Path = $dir }
@@ -77,7 +79,11 @@ foreach ($candidate in $candidates) {
         'Added' {
             Write-Ok "Added to user PATH: $($candidate.Path)"
             if (($env:Path -split ';') -notcontains $candidate.Path) {
-                $env:Path = $env:Path.TrimEnd(';') + ';' + $candidate.Path
+                if ($candidate.Label -like 'Python*') {
+                    $env:Path = $candidate.Path.TrimEnd('\') + ';' + $env:Path
+                } else {
+                    $env:Path = $env:Path.TrimEnd(';') + ';' + $candidate.Path
+                }
             }
             $changed++
         }

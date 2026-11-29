@@ -17,6 +17,15 @@ Skip the winget import.
 .PARAMETER SkipProfile
 Skip the PowerShell profile installation.
 
+.PARAMETER SkipShell
+Skip the Git Bash startup files and Clink tuning.
+
+.PARAMETER SkipDebloat
+Skip the removal of preinstalled consumer apps.
+
+.PARAMETER SkipOneDrive
+Skip stopping and disabling OneDrive.
+
 .PARAMETER SkipGitConfig
 Skip the ~/.gitconfig installation.
 
@@ -40,6 +49,9 @@ param(
     [switch]$SkipPath,
     [switch]$SkipPackages,
     [switch]$SkipProfile,
+    [switch]$SkipShell,
+    [switch]$SkipDebloat,
+    [switch]$SkipOneDrive,
     [switch]$SkipGitConfig,
     [switch]$SkipTerminal,
     [switch]$SkipPower,
@@ -106,6 +118,15 @@ try {
     if (-not $SkipProfile) {
         Invoke-BootstrapStep -Name 'PowerShell profile' -Script 'scripts\Install-PowerShellProfile.ps1'
     }
+    if (-not $SkipShell) {
+        Invoke-BootstrapStep -Name 'Shell configuration' -Script 'scripts\Install-ShellConfig.ps1'
+    }
+    if (-not $SkipDebloat) {
+        Invoke-BootstrapStep -Name 'Bloatware removal' -Script 'scripts\Remove-Bloatware.ps1'
+    }
+    if (-not $SkipOneDrive) {
+        Invoke-BootstrapStep -Name 'OneDrive' -Script 'scripts\Disable-OneDrive.ps1'
+    }
     if (-not $SkipGitConfig) {
         Invoke-BootstrapStep -Name 'Git configuration' -Script 'scripts\Install-GitConfig.ps1'
     }
@@ -125,7 +146,8 @@ try {
         Write-Info 'Fix the errors above and re-run; completed steps are idempotent.'
     } else {
         Write-Ok 'All selected steps completed.'
-        Write-Info 'Next: install drivers (docs/drivers.md), reboot, then re-run the report.'
+        Write-Info 'Next: reboot to finish the NVIDIA driver and bind the touchpad, then tune it.'
+        Write-Info 'See docs/drivers.md and docs/windows-tuning.md.'
     }
 
     if ($logStarted) {

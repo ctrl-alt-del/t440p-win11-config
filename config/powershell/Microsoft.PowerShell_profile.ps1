@@ -2,7 +2,7 @@
 # Installed by scripts/Install-PowerShellProfile.ps1 from t440p-win11-config.
 # Keep this file compatible with Windows PowerShell 5.1: no external modules.
 
-$MaximumHistoryCount = 32768
+$MaximumHistoryCount = 32767
 
 if (Get-Module -ListAvailable -Name PSReadLine) {
     Import-Module PSReadLine -ErrorAction SilentlyContinue
@@ -24,6 +24,27 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
             # Prediction needs PSReadLine 2.1+.
         }
     }
+}
+
+# Fuzzy history and directory jumping, when the optional tools are present.
+if (Get-Command fzf -ErrorAction SilentlyContinue) {
+    $env:FZF_DEFAULT_OPTS = '--height 40% --layout=reverse --border --info=inline'
+
+    if (Get-Module -ListAvailable -Name PSFzf) {
+        Import-Module PSFzf -ErrorAction SilentlyContinue
+        try {
+            Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r' -GitKeyBindings
+        } catch {
+            # Older PSFzf releases may not expose every option.
+        }
+    } else {
+        # Fallback: keep Ctrl+R useful even without PSFzf.
+        Set-PSReadLineKeyHandler -Chord Ctrl+r -Function ReverseSearchHistory -ErrorAction SilentlyContinue
+    }
+}
+
+if (Get-Command zoxide -ErrorAction SilentlyContinue) {
+    Invoke-Expression (& zoxide init powershell | Out-String)
 }
 
 function Reload-Profile {

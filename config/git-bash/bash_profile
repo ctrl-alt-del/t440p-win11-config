@@ -1,0 +1,5 @@
+# Login shell entry point for Git Bash.
+# Installed by scripts/Install-GitBashConfig.ps1 from t440p-win11-config.
+if [ -f "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
+fi

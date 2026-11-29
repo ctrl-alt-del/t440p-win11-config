@@ -26,14 +26,23 @@ pnpm, Git 2.56.1, Windows Terminal 1.25, Chrome/Edge/Firefox, Lenovo System Upda
 and the core toolchain from `packages/winget-core.json`: PowerShell 7.7.0 (MSIX),
 Python 3.12.10, VS Code 1.148.0, 7-Zip 26.06, ripgrep 16.0.0, Everything 1.4.1.
 
+The interactive shell is set up for PowerShell 5.1/7, Git Bash, and CMD:
+fzf 0.75.0, zoxide 0.10.0, Clink 1.9.37, PSFzf 2.7.12, with `Ctrl+r` fuzzy history,
+`Ctrl+t` file completion, and `z` directory jumping. Sublime Text 4 and Sublime Merge
+2136 are installed (`subl`, `smerge`). Debloating removed 44 consumer packages, and
+OneDrive sync is disabled by policy; see [docs/windows-tuning.md](docs/windows-tuning.md).
+
 Known gaps:
 
-- **Graphics are nearly there.** Windows Update installed the Intel HD 4600 driver;
-  the NVIDIA GT 730M driver is installed but needs one restart. Until then the discrete
-  GPU still reports error 10.
-- **One device still missing a driver:** the Intel chipset SMBus controller
-  (`PCI\VEN_8086&DEV_8C22`). The other eight devices were resolved by Windows Update on
-  2026-11-29. See [docs/drivers.md](docs/drivers.md).
+- **One restart is still needed.** Windows Update installed the NVIDIA GT 730M driver
+  (24.21.13.9836), but it reports `CM_PROB_NEED_RESTART` until the machine reboots.
+- **Touchpad needs the same restart.** The Synaptics Pointing Device 19.0.17.115 and its
+  SMBus driver are installed, but the `SynTP` filter binds on the next boot. Until then
+  the Synaptics control panel says it cannot connect; do not accept its offer to
+  uninstall the driver.
+- The Intel chipset SMBus controller (`PCI\VEN_8086&DEV_8C22`) is now serviced by the
+  Synaptics SMBus driver, so the missing-device list is down to the NVIDIA restart.
+  See [docs/drivers.md](docs/drivers.md).
 - **No WSL distro**, and PowerShell 7 is installed as an MSIX app (App Execution Alias)
   rather than under `C:\Program Files\PowerShell`.
 - **Git is on the machine PATH but not in the current DSH session**, which inherited an
@@ -42,21 +51,26 @@ Known gaps:
   `0x8A150001`; the current agent shell has full access and works.
 - Set your Git identity in `.git/config` (repository-local) or your global Git
   configuration. The tracked template deliberately contains no personal identity.
+- Office is not installed; the request to add document apps was deferred.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
 | `bootstrap.ps1` | Idempotent entry point; runs the steps below in order. |
-| `scripts/Register-DeveloperPath.ps1` | Adds 7-Zip, Python, VS Code, dotnet tools, and npm global tools to the user PATH when needed; Git is normally already on the machine PATH. |
+| `scripts/Register-DeveloperPath.ps1` | Adds 7-Zip, Python, VS Code, Sublime Merge, Everything, and dotnet/npm tools to the user PATH when needed; Git is normally already on the machine PATH. |
 | `scripts/Install-PowerShellProfile.ps1` | Installs `config/powershell/...` to `$PROFILE` (with backup). |
 | `scripts/Install-TerminalSettings.ps1` | Installs `config/windows-terminal/settings.json` (with backup). |
+| `scripts/Install-ShellConfig.ps1` | Installs Git Bash startup files, sets Clink history, and checks fzf/zoxide. |
+| `scripts/Remove-Bloatware.ps1` | Removes the listed consumer Appx packages (current user and provisioned). |
+| `scripts/Disable-OneDrive.ps1` | Stops OneDrive, removes startup, and disables sync by policy; optional uninstall. |
 | `scripts/Install-GitConfig.ps1` | Installs `config/git/gitconfig` as `~/.gitconfig` (with backup). |
 | `scripts/Install-Packages.ps1` | `winget import` of the manifests in `packages/`. |
 | `scripts/Set-PowerSettings.ps1` | AC/DC display, sleep, hibernate, and disk timeouts. |
 | `scripts/Get-MachineReport.ps1` | Writes `reports/machine-report.md` with hardware, devices, tools. |
-| `config/` | Source of truth for profile, terminal, and git settings. |
-| `docs/drivers.md` | Missing devices and the driver plan. |
+| `config/` | Source of truth for profile, terminal, git, and Git Bash settings. |
+| `docs/drivers.md` | Device status and the driver plan. |
+| `docs/windows-tuning.md` | Shell, OneDrive, bloatware, Sublime, and touchpad notes. |
 
 ## Quick start
 
@@ -83,10 +97,13 @@ To refresh a single area:
 
 ## What bootstrap changes
 
-- User PATH: `C:\Program Files\7-Zip` and the Python 3.12 base/Scripts directories
-  (prepended so the real interpreter wins over the WindowsApps Store alias), plus VS Code
-  and dotnet tools directories once those exist.
-- `$PROFILE` for Windows PowerShell 5.1 and for PowerShell 7 when it is installed.
+- User PATH: `C:\Program Files\7-Zip`, the Python 3.12 base/Scripts directories
+  (prepended so the real interpreter wins over the WindowsApps Store alias), Sublime
+  Merge, Everything, plus VS Code and dotnet tools directories once those exist.
+- `$PROFILE` for Windows PowerShell 5.1 and for PowerShell 7 when it is installed:
+  32,767-line history, Up/Down prefix search, fzf (`Ctrl+r`, `Ctrl+t`), zoxide.
+- Git Bash `~/.bashrc` and `~/.bash_profile`: 32,768-line history, fzf, zoxide, aliases.
+- CMD: Clink AutoRun with 32,768-line shared history.
 - Windows Terminal settings: Cascadia Mono 11, 95% opacity, copy-on-select; switches the
   default profile to PowerShell 7 when `pwsh.exe` is present.
 - `~/.gitconfig`: name/email, `main` default branch, long paths, aliases.
@@ -94,6 +111,8 @@ To refresh a single area:
   disk on AC/DC.
 - The core winget manifest: 7-Zip, PowerShell 7, VS Code, Python 3.12, ripgrep, and
   Everything.
+- Consumer Appx packages from the blocklist, and OneDrive startup/sync disabled.
+- `reports/machine-report.md` unless `-SkipReport` is used.
 
 Every step is idempotent, supports `-WhatIf`, backs up files it replaces to
 `backups/<timestamp>/`, and logs to `logs/`. `logs/`, `reports/`, and `backups/` are
@@ -101,14 +120,19 @@ git-ignored.
 
 ## Manual steps
 
-1. Run **Lenovo System Update** (already installed) as administrator and apply every
-   driver/firmware update it offers.
-2. Run **Windows Update** until no updates remain, including optional driver updates.
-3. If the NVIDIA GPU still has an error, install the final Kepler mobile driver
-   (425.31) from NVIDIA; see [docs/drivers.md](docs/drivers.md).
-4. Set battery charge thresholds in **Lenovo Vantage** if desired (for example stop at
+1. Reboot once to finish the NVIDIA driver and bind the Synaptics touchpad filter.
+2. After the reboot, open the Synaptics control panel and tune the touchpad for a
+   MacBook-like feel (tap-to-click, two-finger scroll, palm check). If the panel still
+   cannot connect, do not accept its uninstall prompt; check `docs/windows-tuning.md`.
+3. Run **Lenovo System Update** (already installed) periodically for firmware and
+   Lenovo-specific packages. The chipset SMBus device is already serviced.
+4. Run **Windows Update** until no updates remain, but **skip System Firmware 2.55**:
+   the installed BIOS is 2.56, so that offer is a downgrade.
+5. If the NVIDIA GPU still has an error after the reboot, install the final Kepler mobile
+   driver (425.31) from NVIDIA; see [docs/drivers.md](docs/drivers.md).
+6. Set battery charge thresholds in **Lenovo Vantage** if desired (for example stop at
    80%); this needs the Lenovo Power Management driver first.
-5. In BIOS: confirm UEFI boot, enable virtualization (VT-x/VT-d) for WSL or VMs, and set
+7. In BIOS: confirm UEFI boot, enable virtualization (VT-x/VT-d) for WSL or VMs, and set
    a supervisor password only if you want one.
 
 ## Conventions
@@ -120,10 +144,14 @@ git-ignored.
 
 ## Roadmap
 
-- [ ] Finish the driver work: restart for NVIDIA, install the Intel chipset/SMBus
-  package, and confirm the device list is clean.
+- [ ] Finish the driver work: restart for NVIDIA, confirm the touchpad binds as
+  InterTouch, and tune it for a MacBook-like feel.
 - [x] Install PowerShell 7 and make it the Windows Terminal default profile.
 - [x] Install the core packages from `packages/winget-core.json`.
+- [x] Add the shell layer (fzf, zoxide, Clink, PSFzf) for PowerShell, Git Bash, and CMD.
+- [x] Remove the consumer Appx bloat and disable OneDrive sync.
+- [x] Install Sublime Text 4 and Sublime Merge.
+- [ ] Add document apps (Office or LibreOffice) if the deferral is lifted.
 - [ ] Add WSL2 + Ubuntu, or document why not.
 - [ ] Decide whether to disable hibernation/fast startup on this SSD.
 - [ ] Add a scheduled `Get-MachineReport` snapshot for change tracking.

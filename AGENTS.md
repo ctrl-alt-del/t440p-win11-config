@@ -8,12 +8,15 @@ Operating notes for AI agents working in this repository and on this machine.
   Intel HD 4600 + NVIDIA GT 730M, 1920x1080, TPM 1.2 (not 2.0).
 - OS: Windows 11 Pro 26H2 build 26300.10075, UEFI/GPT, unsupported hardware.
 - Shell: Windows PowerShell 5.1 for scripts (DSH runs elevated). PowerShell 7.7 is
-  installed as an MSIX app and is the Windows Terminal default.
-- This repo is the source of truth; installed files are copies.
+  installed as an MSIX app and is the Windows Terminal default. fzf, zoxide, Clink, and
+  PSFzf are installed for PowerShell, Git Bash, and CMD.
+- This repo is the source of truth; installed files are copies. Shell/desktop tuning
+  details live in `docs/windows-tuning.md`.
 
 ## Ground rules
 
-1. Read `README.md` and `docs/drivers.md` before changing system state.
+1. Read `README.md`, `docs/drivers.md`, and `docs/windows-tuning.md` before changing
+   system state.
 2. Prefer the scripts here over ad-hoc commands. Keep them idempotent, compatible with
    Windows PowerShell 5.1, and `-WhatIf`-aware.
 3. Back up anything you overwrite into `backups/<timestamp>/` (use `Backup-File`).
@@ -22,6 +25,8 @@ Operating notes for AI agents working in this repository and on this machine.
 6. Do not force-install graphics or chipset drivers. Driver changes go through Lenovo
    System Update or Windows Update; document exceptions in `docs/drivers.md`.
 7. Driver work needs a reboot; do not assume changes are live before then.
+8. Never accept the Synaptics control panel's "uninstall driver" prompt while the
+   touchpad is still on the PS/2 port driver; reboot instead.
 
 ## Useful commands
 
@@ -30,6 +35,9 @@ Operating notes for AI agents working in this repository and on this machine.
 .\bootstrap.ps1 -WhatIf                  # preview every change
 .\bootstrap.ps1                          # apply (elevated)
 .\scripts\Install-Packages.ps1 -Set Core
+.\scripts\Install-ShellConfig.ps1        # Git Bash, Clink, fzf/zoxide checks
+.\scripts\Remove-Bloatware.ps1 -WhatIf   # preview Appx removals
+.\scripts\Disable-OneDrive.ps1 -WhatIf   # preview OneDrive disable
 ```
 
 ## Traps
@@ -41,8 +49,6 @@ Operating notes for AI agents working in this repository and on this machine.
   or restart DSH; do not "fix" PATH by duplicating the entry.
 - `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProductName` still says
   "Windows 10 Pro"; trust `DisplayVersion` (`26H2`) and `CurrentBuild` (`26300`).
-- NVIDIA 398.36 registry entries are leftovers: there is no `nvlddmkm.sys`, and both
-  display adapters are on Microsoft Basic Display Adapter.
 - `powercfg /batteryreport` and `Get-WindowsOptionalFeature` need an elevated shell.
 - Windows Terminal rewrites `settings.json`; close it before editing by hand.
 - TPM is 1.2 only (STM), so feature updates may be refused. Keep a Windows install USB handy.
@@ -62,6 +68,22 @@ Operating notes for AI agents working in this repository and on this machine.
   Python 3.12 install lacked `Lib`/`Scripts` and `sys.prefix` pointed at the repo.
   Verify `python -c "import json"` and repair with the cached installer
   (`python-3.12.10-amd64.exe /repair /passive /norestart`) if it breaks.
+- The Intel HD 4600 driver is active. The NVIDIA GT 730M driver (24.21.13.9836) is
+  installed but stuck at `CM_PROB_NEED_RESTART`; the 398.36 registry entry is leftover
+  metadata with no `nvlddmkm.sys`, so do not try to repair it.
+- The touchpad (`ACPI\LEN0036`) is still on `i8042prt` until the pending reboot; the
+  Synaptics control panel's "cannot connect" dialog offers to uninstall the driver.
+  Always decline it and reboot.
+- `Remove-Bloatware.ps1` will always report `0x80073CFA` for Windows SystemApps
+  `Microsoft.Windows.PeopleExperienceHost` and `Microsoft.XboxGameCallableUI`; they are
+  excluded from the list on purpose.
+- PSFzf does not change key bindings on import. The profile must call
+  `Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r' -GitKeyBindings`.
+  `$MaximumHistoryCount` caps at 32,767, not 32,768.
+- If `winget source update` hangs on `cdn.winget.microsoft.com`, the machine prefers
+  broken IPv6 for Microsoft's CDN. Prefer IPv4 with
+  `netsh interface ipv6 set prefixpolicy ::ffff:0:0/96 45 4`; this is a machine-level
+  change and is not applied by the repo.
 - Windows Update offers **ThinkPad T440p System Firmware 2.55**, older than the installed
   BIOS 2.56. Exclude it; do not downgrade the firmware.
 
@@ -74,7 +96,9 @@ in tracked files.
 
 ## Open work
 
-- Restart to finish the NVIDIA GT 730M driver, then install the Intel chipset/SMBus
-  package and re-run `Get-MachineReport.ps1`; only the SMBus controller should remain.
+- Reboot once: finish the NVIDIA driver and bind the Synaptics touchpad filter, then
+  tune the touchpad for a MacBook-like feel (see `docs/windows-tuning.md`) and re-run
+  `Get-MachineReport.ps1`.
 - Decide on WSL2 + Ubuntu (see README roadmap).
+- Decide whether to add Office or LibreOffice; the user deferred document apps.
 - Consider a scheduled `Get-MachineReport` snapshot for change tracking.
