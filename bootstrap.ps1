@@ -23,6 +23,12 @@ Skip the Git Bash startup files and Clink tuning.
 .PARAMETER SkipDebloat
 Skip the removal of preinstalled consumer apps.
 
+.PARAMETER SkipDriverPolicy
+Skip the Windows Update driver-install block.
+
+.PARAMETER SkipLogiLdaStartup
+Skip the stale LogiLDA startup cleanup.
+
 .PARAMETER SkipOneDrive
 Skip stopping and disabling OneDrive.
 
@@ -54,6 +60,8 @@ param(
     [switch]$SkipProfile,
     [switch]$SkipShell,
     [switch]$SkipDebloat,
+    [switch]$SkipDriverPolicy,
+    [switch]$SkipLogiLdaStartup,
     [switch]$SkipOneDrive,
     [switch]$SkipTouchpad,
     [switch]$SkipGitConfig,
@@ -128,6 +136,12 @@ try {
     if (-not $SkipDebloat) {
         Invoke-BootstrapStep -Name 'Bloatware removal' -Script 'scripts\Remove-Bloatware.ps1'
     }
+    if (-not $SkipDriverPolicy) {
+        Invoke-BootstrapStep -Name 'Windows Update driver policy' -Script 'scripts\Set-DriverUpdatePolicy.ps1'
+    }
+    if (-not $SkipLogiLdaStartup) {
+        Invoke-BootstrapStep -Name 'LogiLDA startup cleanup' -Script 'scripts\Remove-LogiLDAStartup.ps1'
+    }
     if (-not $SkipOneDrive) {
         Invoke-BootstrapStep -Name 'OneDrive' -Script 'scripts\Disable-OneDrive.ps1'
     }
@@ -153,8 +167,8 @@ try {
         Write-Info 'Fix the errors above and re-run; completed steps are idempotent.'
     } else {
         Write-Ok 'All selected steps completed.'
-        Write-Info 'Next: reboot to finish the NVIDIA driver and bind the touchpad, then tune it.'
-        Write-Info 'See docs/drivers.md and docs/windows-tuning.md.'
+        Write-Info 'Next: reboot, then confirm the display state and tune the touchpad.'
+        Write-Info 'Post-incident checklist: docs/incidents/2026-11-29-nvidia-boot-loop.md.'
     }
 
     if ($logStarted) {
