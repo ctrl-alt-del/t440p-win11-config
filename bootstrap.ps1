@@ -26,6 +26,9 @@ Skip the removal of preinstalled consumer apps.
 .PARAMETER SkipOneDrive
 Skip stopping and disabling OneDrive.
 
+.PARAMETER SkipTouchpad
+Skip the Synaptics touchpad tuning.
+
 .PARAMETER SkipGitConfig
 Skip the ~/.gitconfig installation.
 
@@ -52,6 +55,7 @@ param(
     [switch]$SkipShell,
     [switch]$SkipDebloat,
     [switch]$SkipOneDrive,
+    [switch]$SkipTouchpad,
     [switch]$SkipGitConfig,
     [switch]$SkipTerminal,
     [switch]$SkipPower,
@@ -126,6 +130,9 @@ try {
     }
     if (-not $SkipOneDrive) {
         Invoke-BootstrapStep -Name 'OneDrive' -Script 'scripts\Disable-OneDrive.ps1'
+    }
+    if (-not $SkipTouchpad) {
+        Invoke-BootstrapStep -Name 'Touchpad' -Script 'scripts\Set-Touchpad.ps1'
     }
     if (-not $SkipGitConfig) {
         Invoke-BootstrapStep -Name 'Git configuration' -Script 'scripts\Install-GitConfig.ps1'

@@ -116,38 +116,87 @@ Removed apps can be reinstalled from the Store or with `winget install <id>`. Th
 ## Touchpad
 
 Windows Update installed the Synaptics Pointing Device 19.0.17.115 (`oem16.inf`) plus
-the Synaptics SMBus driver 19.0.17.115 (`oem17.inf`). The device is still enumerated as
-`ACPI\LEN0036` on the PS/2 port (`i8042prt`); the `SynTP` filter is not loaded yet, so
-the Synaptics control panel currently reports:
+the Synaptics SMBus driver 19.0.17.115 (`oem17.inf`). Before the restart the device
+reported `CM_PROB_NEED_RESTART` and the control panel showed:
 
 > 无法连接至 Synaptics 定点装置驱动程序... 现在要卸载 Synaptics 驱动程序吗？
 
-**Do not click Yes in that dialog.** It uninstalls the driver. Starting the `SynTP`
-service by hand creates `HKCU\Software\Synaptics\SynTPEnh`, but it does **not** make the
-control panel connect: the class key's `UpperFilters` is still blank and the device
-remains on `i8042prt`. The pending reboot is what applies the INF's
-`SynPS2_AddReg.HW` (`UpperFilters=SynTP`) and binds the filter. Do not hand-edit the
-class filters to shortcut this.
+**Never click Yes in that dialog.** It uninstalls the driver. The restart applies the
+INF's `SynPS2_AddReg.HW` (`UpperFilters=SynTP`) and binds the filter; after the reboot
+the panel connects normally. The device still lists `i8042prt` as its service and the
+class key's `UpperFilters` can stay blank in the registry while `SynTP`/`SynTPEnh` run
+from the SMBus side, so do not hand-edit the class filters.
 
-After the reboot, tune for a MacBook-like feel:
+After the 2026-11-29 reboot the panel works and these settings were applied and
+verified live:
 
-- Tap-to-click on, tap-and-drag on, no edge tapping.
-- Two-finger scrolling on, natural direction (content follows fingers), momentum on.
-- Pinch zoom on; three-finger tap = middle click if available.
-- Palm check on (medium-high), sensitivity medium-high, no accidental edge motion.
-- Disable "disable touchpad when typing" if it causes missed clicks.
+| Setting | Value |
+| --- | --- |
+| Tap-to-click, tap-and-drag | on |
+| Two-finger scroll, vertical + horizontal | on |
+| Natural scroll ("切换方向") | on |
+| Scroll speed / momentum | 144 / 224 and 12 / 20 |
+| Touch activation threshold | 28 / 78 (light) |
+| Palm check | 6 / 7 (strong) |
+| Pinch zoom | on |
+| Three-finger tap and click | middle click |
+| Four-finger tap and click | Action Center |
+| Edge tap filter | on |
+| Single-finger edge scroll, corner taps | off |
 
-The Synaptics 19.x control panel stores per-user settings under
-`HKCU\Software\Synaptics\SynTP*`; the exact value names are created when the panel first
-connects. Do not guess registry names: open the panel after the reboot, change one
-setting at a time, and export the key before scripting it.
+`scripts/Set-Touchpad.ps1` reproduces the settings by writing the per-user
+`HKCU\Software\Synaptics\SynTP*` values directly; `bootstrap.ps1` runs it as the
+"Touchpad" step (`-SkipTouchpad` to omit). The important values are:
+
+```text
+HKCU\Software\Synaptics\SynTP\TouchPadSMB2cTM2722
+    TouchThreshold            = 28
+    MomentumMotion            = 1
+    MomentumMotionFriction    = 100
+    PalmRT                    = 6
+    TappingSpeed              = 250
+    3FingerTapAction          = 4
+    3FingerPressButtonAction  = 4
+    2FingerTapAction          = 2
+    4FingerTapAction          = 0
+    EnableClickingMask        = 1023
+
+HKCU\Software\Synaptics\SynTPEnh\ZoneConfig\TouchPadSMB2cTM2722\
+  2FVertical Scrolling, 2FHorizontal Scrolling,
+  Vertical Scrolling,  Horizontal Scrolling
+    SliderScale               = 144   (scroll speed)
+    SliderFriction            = 12    (momentum)
+```
+
+The script exports `HKCU\Software\Synaptics` to `backups/<timestamp>/` before writing.
+To revert, use the panel's "恢复所有默认设置" button or import that `.reg` backup.
+
+### Tuning the Synaptics panel from automation
+
+The panel is an owner-drawn Win32 UI. Standard UI Automation finds the tabs, buttons,
+check boxes, combo boxes, and `msctls_trackbar32` sliders, but:
+
+- `AutomationId` values are **not stable across panel opens** (the same number can be a
+  slider in one session and a static label in the next). Locate controls by
+  `ControlType` plus `RangeValuePattern.Current.Maximum` (224 = scroll speed, 20 =
+  momentum, 78 = activation), not by AutomationId.
+- `RangeValuePattern.SetValue` changes the thumb but does not fire the control's change
+  notification, so clicking 确定 does not persist it. Focus the slider and send arrow
+  keys (`SendKeys '{RIGHT}'`/`'{LEFT}'`) instead; the value then survives 确定.
+- Press 确定 in the Synaptics window, then 确定 in the parent `鼠标 属性` window. Only
+  then are the values written to `HKCU`.
 
 ## Lessons learned
 
 - Windows Update can install a driver that needs a restart even when the device already
   reports `Status OK`; `CM_PROB_NEED_RESTART` is not a failure.
 - The Synaptics control panel's "cannot connect" dialog offers to uninstall the driver.
-  Decline it and reboot instead.
+  Decline it and reboot instead. After the restart the panel connects normally.
+- After the restart the panel connects even though the device still reports the `i8042prt`
+  service and the class filter looks blank; that is expected on this model.
+- Synaptics control-panel `AutomationId` numbers change between opens. Find sliders by
+  their `RangeValuePattern` maximum and use arrow keys, not `SetValue`, or the change is
+  discarded when 确定 closes the dialog.
 - `Get-AppxPackage` removals of SystemApps fail per-user by design; keep them out of
   automated lists.
 - `$MaximumHistoryCount = 32768` is out of range for PSReadLine; use 32,767.

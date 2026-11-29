@@ -111,8 +111,16 @@ foreach ($name in $targets) {
 if (-not $UsersOnly) {
     if (-not (Test-Admin)) {
         Write-Warn 'Not elevated: skipping provisioned packages. Re-run from an elevated shell to remove them.'
+    } elseif ($PSVersionTable.PSEdition -eq 'Core') {
+        Write-Warn 'Provisioned packages need Windows PowerShell 5.1; skipping that pass.'
+        Write-Info 'Run: powershell.exe -NoProfile -File scripts\Remove-Bloatware.ps1'
     } else {
-        $provisioned = @(Get-AppxProvisionedPackage -Online | Where-Object { $targets -contains $_.DisplayName })
+        try {
+            $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction Stop | Where-Object { $targets -contains $_.DisplayName })
+        } catch {
+            Write-Warn "Could not query provisioned packages: $($_.Exception.Message)"
+            $provisioned = @()
+        }
         foreach ($package in $provisioned) {
             if ($PSCmdlet.ShouldProcess($package.PackageName, 'Remove provisioned package')) {
                 try {

@@ -4,7 +4,9 @@
 Installs the repository's git configuration as ~/.gitconfig.
 
 .DESCRIPTION
-The existing ~/.gitconfig is backed up before being replaced. The file contains default branch, long-path support, and aliases; it deliberately does not contain a personal identity.
+The existing ~/.gitconfig is backed up before being replaced. The file contains default
+branch, long-path support, aliases, and credential helper settings; it deliberately does
+not contain a personal identity.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param()

@@ -1,0 +1,21 @@
+[init]
+	defaultBranch = main
+[core]
+	autocrlf = true
+	longpaths = true
+	quotepath = false
+[pull]
+	rebase = false
+[fetch]
+	prune = true
+[push]
+	autoSetupRemote = true
+[color]
+	ui = auto
+[alias]
+	st = status --short --branch
+	lg = log --oneline --graph --decorate --all
+	unstage = restore --staged
+	last = log -1 --stat
+[credential]
+	helper = manager

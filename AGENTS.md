@@ -25,8 +25,13 @@ Operating notes for AI agents working in this repository and on this machine.
 6. Do not force-install graphics or chipset drivers. Driver changes go through Lenovo
    System Update or Windows Update; document exceptions in `docs/drivers.md`.
 7. Driver work needs a reboot; do not assume changes are live before then.
-8. Never accept the Synaptics control panel's "uninstall driver" prompt while the
-   touchpad is still on the PS/2 port driver; reboot instead.
+8. Never accept the Synaptics control panel's "uninstall driver" prompt. Decline it and
+   repair/reboot instead; the driver is live on this machine, so the prompt is a trap.
+9. Remove personally identifiable information (PII) before documenting anything: real
+   names, email addresses, usernames, hostnames, serial numbers, IP/MAC addresses,
+   account IDs, and absolute user paths. Use placeholders such as `<user>`,
+   `example.com`, and relative paths. Commit identity belongs in `.git/config`, not in
+   tracked files.
 
 ## Useful commands
 
@@ -38,6 +43,7 @@ Operating notes for AI agents working in this repository and on this machine.
 .\scripts\Install-ShellConfig.ps1        # Git Bash, Clink, fzf/zoxide checks
 .\scripts\Remove-Bloatware.ps1 -WhatIf   # preview Appx removals
 .\scripts\Disable-OneDrive.ps1 -WhatIf   # preview OneDrive disable
+.\scripts\Set-Touchpad.ps1 -WhatIf       # preview Synaptics settings
 ```
 
 ## Traps
@@ -68,12 +74,14 @@ Operating notes for AI agents working in this repository and on this machine.
   Python 3.12 install lacked `Lib`/`Scripts` and `sys.prefix` pointed at the repo.
   Verify `python -c "import json"` and repair with the cached installer
   (`python-3.12.10-amd64.exe /repair /passive /norestart`) if it breaks.
-- The Intel HD 4600 driver is active. The NVIDIA GT 730M driver (24.21.13.9836) is
-  installed but stuck at `CM_PROB_NEED_RESTART`; the 398.36 registry entry is leftover
-  metadata with no `nvlddmkm.sys`, so do not try to repair it.
-- The touchpad (`ACPI\LEN0036`) is still on `i8042prt` until the pending reboot; the
-  Synaptics control panel's "cannot connect" dialog offers to uninstall the driver.
-  Always decline it and reboot.
+- Intel HD 4600 and NVIDIA GT 730M (24.21.13.9836) are both active after the
+  2026-11-29 reboot. The 398.36 registry entry is leftover metadata with no
+  `nvlddmkm.sys`; do not try to "repair" it.
+- The Synaptics touchpad control panel works after the reboot even though
+  `ACPI\LEN0036` still reports the `i8042prt` service and the class `UpperFilters` looks
+  blank. Never accept its uninstall prompt. Its `AutomationId` numbers change between
+  opens; find sliders by `RangeValuePattern` maximum (224/20/78) and use arrow keys,
+  not `SetValue`, before pressing 确定.
 - `Remove-Bloatware.ps1` will always report `0x80073CFA` for Windows SystemApps
   `Microsoft.Windows.PeopleExperienceHost` and `Microsoft.XboxGameCallableUI`; they are
   excluded from the list on purpose.
@@ -93,12 +101,10 @@ Imperative subject (72 characters or less), blank line, body explaining why. Com
 with the identity configured in `.git/config`; never hardcode a personal name or email
 in tracked files.
 
-
 ## Open work
 
-- Reboot once: finish the NVIDIA driver and bind the Synaptics touchpad filter, then
-  tune the touchpad for a MacBook-like feel (see `docs/windows-tuning.md`) and re-run
-  `Get-MachineReport.ps1`.
+- After a driver or Windows build change, re-run `scripts\Set-Touchpad.ps1` and sign
+  out/back in; re-run `Get-MachineReport.ps1` to confirm the device list is clean.
 - Decide on WSL2 + Ubuntu (see README roadmap).
 - Decide whether to add Office or LibreOffice; the user deferred document apps.
 - Consider a scheduled `Get-MachineReport` snapshot for change tracking.

@@ -34,15 +34,12 @@ OneDrive sync is disabled by policy; see [docs/windows-tuning.md](docs/windows-t
 
 Known gaps:
 
-- **One restart is still needed.** Windows Update installed the NVIDIA GT 730M driver
-  (24.21.13.9836), but it reports `CM_PROB_NEED_RESTART` until the machine reboots.
-- **Touchpad needs the same restart.** The Synaptics Pointing Device 19.0.17.115 and its
-  SMBus driver are installed, but the `SynTP` filter binds on the next boot. Until then
-  the Synaptics control panel says it cannot connect; do not accept its offer to
-  uninstall the driver.
-- The Intel chipset SMBus controller (`PCI\VEN_8086&DEV_8C22`) is now serviced by the
-  Synaptics SMBus driver, so the missing-device list is down to the NVIDIA restart.
-  See [docs/drivers.md](docs/drivers.md).
+- **Drivers are complete.** Intel HD 4600 and NVIDIA GT 730M (24.21.13.9836) are both
+  running; the Intel chipset SMBus device is serviced by the Synaptics SMBus driver. No
+  device reports an error after the 2026-11-29 restart.
+- **Touchpad is tuned.** Synaptics Pointing Device 19.0.17.115 and its control panel
+  work after the restart. `scripts/Set-Touchpad.ps1` reproduces the MacBook-like
+  tap/scroll/palm settings; see [docs/windows-tuning.md](docs/windows-tuning.md).
 - **No WSL distro**, and PowerShell 7 is installed as an MSIX app (App Execution Alias)
   rather than under `C:\Program Files\PowerShell`.
 - **Git is on the machine PATH but not in the current DSH session**, which inherited an
@@ -64,6 +61,7 @@ Known gaps:
 | `scripts/Install-ShellConfig.ps1` | Installs Git Bash startup files, sets Clink history, and checks fzf/zoxide. |
 | `scripts/Remove-Bloatware.ps1` | Removes the listed consumer Appx packages (current user and provisioned). |
 | `scripts/Disable-OneDrive.ps1` | Stops OneDrive, removes startup, and disables sync by policy; optional uninstall. |
+| `scripts/Set-Touchpad.ps1` | Applies the tuned Synaptics touchpad values under HKCU (tap, scroll, palm, gestures). |
 | `scripts/Install-GitConfig.ps1` | Installs `config/git/gitconfig` as `~/.gitconfig` (with backup). |
 | `scripts/Install-Packages.ps1` | `winget import` of the manifests in `packages/`. |
 | `scripts/Set-PowerSettings.ps1` | AC/DC display, sleep, hibernate, and disk timeouts. |
@@ -112,6 +110,7 @@ To refresh a single area:
 - The core winget manifest: 7-Zip, PowerShell 7, VS Code, Python 3.12, ripgrep, and
   Everything.
 - Consumer Appx packages from the blocklist, and OneDrive startup/sync disabled.
+- Synaptics touchpad settings when the driver is present (skip with `-SkipTouchpad`).
 - `reports/machine-report.md` unless `-SkipReport` is used.
 
 Every step is idempotent, supports `-WhatIf`, backs up files it replaces to
@@ -120,16 +119,16 @@ git-ignored.
 
 ## Manual steps
 
-1. Reboot once to finish the NVIDIA driver and bind the Synaptics touchpad filter.
-2. After the reboot, open the Synaptics control panel and tune the touchpad for a
-   MacBook-like feel (tap-to-click, two-finger scroll, palm check). If the panel still
-   cannot connect, do not accept its uninstall prompt; check `docs/windows-tuning.md`.
+1. Drivers are installed; the 2026-11-29 restart completed the NVIDIA and Synaptics
+   setup. Confirm with `Get-PnpDevice -Status Error` (expected: no output).
+2. After a driver or Windows build change, re-run `.\scripts\Set-Touchpad.ps1` and sign
+   out/back in. Do not accept the Synaptics panel's offer to uninstall the driver.
 3. Run **Lenovo System Update** (already installed) periodically for firmware and
    Lenovo-specific packages. The chipset SMBus device is already serviced.
 4. Run **Windows Update** until no updates remain, but **skip System Firmware 2.55**:
    the installed BIOS is 2.56, so that offer is a downgrade.
-5. If the NVIDIA GPU still has an error after the reboot, install the final Kepler mobile
-   driver (425.31) from NVIDIA; see [docs/drivers.md](docs/drivers.md).
+5. If the NVIDIA GPU develops an error later, install the final Kepler mobile driver
+   (425.31) from NVIDIA; see [docs/drivers.md](docs/drivers.md).
 6. Set battery charge thresholds in **Lenovo Vantage** if desired (for example stop at
    80%); this needs the Lenovo Power Management driver first.
 7. In BIOS: confirm UEFI boot, enable virtualization (VT-x/VT-d) for WSL or VMs, and set
@@ -144,8 +143,8 @@ git-ignored.
 
 ## Roadmap
 
-- [ ] Finish the driver work: restart for NVIDIA, confirm the touchpad binds as
-  InterTouch, and tune it for a MacBook-like feel.
+- [x] Finish the driver work: NVIDIA and Synaptics are live, and the touchpad is tuned
+  for a MacBook-like feel by `scripts/Set-Touchpad.ps1`.
 - [x] Install PowerShell 7 and make it the Windows Terminal default profile.
 - [x] Install the core packages from `packages/winget-core.json`.
 - [x] Add the shell layer (fzf, zoxide, Clink, PSFzf) for PowerShell, Git Bash, and CMD.
