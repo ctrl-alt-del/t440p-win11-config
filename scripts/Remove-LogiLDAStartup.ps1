@@ -86,6 +86,25 @@ function Get-RunValueMap {
     return $map
 }
 
+function ConvertTo-RegExePath {
+    # reg.exe rejects PowerShell's "HKLM:\..." form; it needs "HKLM\..." or the
+    # HKEY_* names. Convert before every export so a backup cannot silently fail.
+    param([string]$Key)
+    if ($Key -match '^(HKLM|HKCU|HKCR|HKU|HKCC):\\(.+)$') {
+        $hive = $Matches[1]
+        $rest = $Matches[2]
+        $map = @{
+            HKLM = 'HKEY_LOCAL_MACHINE'
+            HKCU = 'HKEY_CURRENT_USER'
+            HKCR = 'HKEY_CLASSES_ROOT'
+            HKU  = 'HKEY_USERS'
+            HKCC = 'HKEY_CURRENT_CONFIG'
+        }
+        return ('{0}\{1}' -f $map[$hive], $rest)
+    }
+    return $Key
+}
+
 function Export-RegistryKey {
     param([string]$Key, [string]$Destination)
     $folder = Split-Path -Parent $Destination
@@ -96,7 +115,8 @@ function Export-RegistryKey {
     if (-not (Test-Path -LiteralPath $regExe)) {
         $regExe = 'reg.exe'
     }
-    & $regExe export $Key $Destination /y | Out-Null
+    $nativeKey = ConvertTo-RegExePath -Key $Key
+    & $regExe export $nativeKey $Destination /y | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "reg export failed for $Key (exit code $LASTEXITCODE); nothing was removed."
     }
