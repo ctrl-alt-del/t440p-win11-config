@@ -28,11 +28,12 @@ Python 3.12.10, VS Code 1.148.0, 7-Zip 26.06, ripgrep 16.0.0, Everything 1.4.1.
 
 Known gaps:
 
-- **No graphics driver.** Both GPUs run on Microsoft Basic Display Adapter; the NVIDIA
-  device reports error 10. There is no hardware acceleration.
-- **Nine devices missing drivers** - chipset, Management Engine, card reader, Bluetooth,
-  fingerprint reader, Lenovo power management, Intel thermal framework. See
-  [docs/drivers.md](docs/drivers.md).
+- **Graphics are nearly there.** Windows Update installed the Intel HD 4600 driver;
+  the NVIDIA GT 730M driver is installed but needs one restart. Until then the discrete
+  GPU still reports error 10.
+- **One device still missing a driver:** the Intel chipset SMBus controller
+  (`PCI\VEN_8086&DEV_8C22`). The other eight devices were resolved by Windows Update on
+  2026-11-29. See [docs/drivers.md](docs/drivers.md).
 - **No WSL distro**, and PowerShell 7 is installed as an MSIX app (App Execution Alias)
   rather than under `C:\Program Files\PowerShell`.
 - **Git is on the machine PATH but not in the current DSH session**, which inherited an
@@ -119,7 +120,8 @@ git-ignored.
 
 ## Roadmap
 
-- [ ] Install the missing drivers and confirm both GPUs leave Basic Display Adapter.
+- [ ] Finish the driver work: restart for NVIDIA, install the Intel chipset/SMBus
+  package, and confirm the device list is clean.
 - [x] Install PowerShell 7 and make it the Windows Terminal default profile.
 - [x] Install the core packages from `packages/winget-core.json`.
 - [ ] Add WSL2 + Ubuntu, or document why not.

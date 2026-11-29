@@ -62,6 +62,8 @@ Operating notes for AI agents working in this repository and on this machine.
   Python 3.12 install lacked `Lib`/`Scripts` and `sys.prefix` pointed at the repo.
   Verify `python -c "import json"` and repair with the cached installer
   (`python-3.12.10-amd64.exe /repair /passive /norestart`) if it breaks.
+- Windows Update offers **ThinkPad T440p System Firmware 2.55**, older than the installed
+  BIOS 2.56. Exclude it; do not downgrade the firmware.
 
 ## Commit style
 
@@ -72,7 +74,7 @@ in tracked files.
 
 ## Open work
 
-- Install the missing drivers (see `docs/drivers.md`), reboot, then re-run
-  `Get-MachineReport.ps1` and confirm the error count drops.
+- Restart to finish the NVIDIA GT 730M driver, then install the Intel chipset/SMBus
+  package and re-run `Get-MachineReport.ps1`; only the SMBus controller should remain.
 - Decide on WSL2 + Ubuntu (see README roadmap).
 - Consider a scheduled `Get-MachineReport` snapshot for change tracking.
